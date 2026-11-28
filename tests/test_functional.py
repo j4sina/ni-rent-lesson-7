@@ -1,6 +1,7 @@
-from src.models import Bill, Parameters, TenantSettlement, ApartmentSettlement, Transfer
+import json
+import pytest
+from src.models import Bill, Parameters, TenantSettlement, ApartmentSettlement, Transfer, BlacklistedTenant
 from src.manager import Manager
-
 
 def test_settlement_due_between_tanants_and_apartment():
     manager = Manager(Parameters())
