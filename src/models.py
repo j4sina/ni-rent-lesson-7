@@ -9,6 +9,7 @@ class Parameters(BaseModel):
     tenants_json_path: str = 'data/tenants.json'
     transfers_json_path: str = 'data/transfers.json'
     bills_json_path: str = 'data/bills.json'
+    blacklist_json_path: str = 'data/blacklist.json'
 
 
 class Room(BaseModel):
@@ -24,14 +25,14 @@ class Apartment(BaseModel):
     rooms: Dict[str, Room]
 
     @staticmethod
-    def from_json_file(file_path: str) -> Dict[str,'Apartment']:
+    def from_json_file(file_path: str) -> Dict[str, 'Apartment']:
         data = None
-        with open(file_path, 'r') as file:
+        with open(file_path, 'r', encoding='utf-8') as file:
             data = json.load(file)
         assert isinstance(data, dict), "Expected a dictionary of apartments"
         return {key: Apartment(**apartment) for key, apartment in data.items()}
 
-    
+
 class Tenant(BaseModel):
     name: str
     apartment: str
@@ -42,13 +43,13 @@ class Tenant(BaseModel):
     date_agreement_to: str
 
     @staticmethod
-    def from_json_file(file_path: str) -> Dict[str,'Tenant']:
+    def from_json_file(file_path: str) -> Dict[str, 'Tenant']:
         data = None
-        with open(file_path, 'r') as file:
+        with open(file_path, 'r', encoding='utf-8') as file:
             data = json.load(file)
         assert isinstance(data, dict), "Expected a dictionary of tenants"
         return {key: Tenant(**tenant) for key, tenant in data.items()}
-    
+
 
 class Transfer(BaseModel):
     amount_pln: float
@@ -61,7 +62,7 @@ class Transfer(BaseModel):
     @staticmethod
     def from_json_file(file_path: str) -> List['Transfer']:
         data = None
-        with open(file_path, 'r') as file:
+        with open(file_path, 'r', encoding='utf-8') as file:
             data = json.load(file)
         assert isinstance(data, list), "Expected a list of transfers"
         return [Transfer(**transfer) for transfer in data]
@@ -78,7 +79,7 @@ class Bill(BaseModel):
     @staticmethod
     def from_json_file(file_path: str) -> List['Bill']:
         data = None
-        with open(file_path, 'r') as file:
+        with open(file_path, 'r', encoding='utf-8') as file:
             data = json.load(file)
         assert isinstance(data, list), "Expected a list of bills"
         return [Bill(**bill) for bill in data]
@@ -102,3 +103,15 @@ class TenantSettlement(BaseModel):
     total_due_pln: float
     total_transfers_pln: float = 0.0
     balance_pln: float = 0.0
+
+
+class BlacklistEntry(BaseModel):
+    name: str
+    reason: str
+
+    @staticmethod
+    def from_json_file(file_path: str) -> List['BlacklistEntry']:
+        with open(file_path, 'r', encoding='utf-8') as file:
+            data = json.load(file)
+        assert isinstance(data, list), "Expected a list of blacklist entries"
+        return [BlacklistEntry(**entry) for entry in data]
