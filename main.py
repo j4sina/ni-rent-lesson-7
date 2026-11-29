@@ -95,17 +95,18 @@ def display_monthly_settlement(manager, apartment_key: str, year: int, month: in
     # --- Per-tenant breakdown ---
     tenant_settlements = manager.create_tenants_settlements(settlement)
     tenants_in_apt = {
-        t.name: t for t in manager.tenants.values() if t.apartment == apartment_key
+        t.name: (key, t) for key, t in manager.tenants.items() if t.apartment == apartment_key
     }
+    tenant_keys_in_apt = {key for key, _ in tenants_in_apt.values()}
 
     print_subsection_header("Tenant Breakdown")
     for ts in tenant_settlements:
-        tenant = tenants_in_apt.get(ts.tenant)
+        tenant_key, tenant = tenants_in_apt.get(ts.tenant, (None, None))
         rent = tenant.rent_pln if tenant else 0.0
 
         transfers = [
             tr for tr in manager.transfers
-            if tr.tenant == ts.tenant
+            if tr.tenant == tenant_key
             and tr.settlement_year == year
             and tr.settlement_month == month
         ]
@@ -124,7 +125,7 @@ def display_monthly_settlement(manager, apartment_key: str, year: int, month: in
     # --- Transfers ---
     all_apt_transfers = [
         tr for tr in manager.transfers
-        if tr.tenant in tenants_in_apt
+        if tr.tenant in tenant_keys_in_apt
         and tr.settlement_year == year
         and tr.settlement_month == month
     ]
@@ -132,12 +133,13 @@ def display_monthly_settlement(manager, apartment_key: str, year: int, month: in
     print_subsection_header("Transfers Received")
     if all_apt_transfers:
         for tr in all_apt_transfers:
-            print(f"      • {tr.tenant:<25} {format_currency(tr.amount_pln):>15}  Date: {tr.date}")
+            tenant_name = manager.tenants[tr.tenant].name if tr.tenant in manager.tenants else tr.tenant
+            print(f"      • {tenant_name:<25} {format_currency(tr.amount_pln):>15}  Date: {tr.date}")
     else:
         print("      (no transfers for this period)")
 
     total_received = sum(tr.amount_pln for tr in all_apt_transfers)
-    total_rent = sum(t.rent_pln for t in tenants_in_apt.values())
+    total_rent = sum(t.rent_pln for _, t in tenants_in_apt.values())
     total_due_all = total_rent + settlement.total_due_pln
     overall_balance = total_received - total_due_all
 
@@ -146,18 +148,3 @@ def display_monthly_settlement(manager, apartment_key: str, year: int, month: in
     print(f"      {'BALANCE':<20} {format_currency(overall_balance):>15}")
 
     print(f"\n{'=' * 70}\n")
-
-
-if __name__ == '__main__':
-    parameters = Parameters()
-    manager = Manager(parameters)
-
-    if len(sys.argv) == 4:
-        apartment_key = sys.argv[1]
-        year = int(sys.argv[2])
-        month = int(sys.argv[3])
-        display_monthly_settlement(manager, apartment_key, year, month)
-    else:
-        display_apartments(manager)
-        display_tenants(manager)
-        print(f"\n{'=' * 70}\n")

@@ -9,6 +9,9 @@ class Manager:
         self.tenants = {}
         self.transfers = []
         self.bills = []
+
+        self.min_transfer_amount: float = 1.0
+        self.max_transfer_amount: float = 50000.0
        
         self.load_data()
 
@@ -25,10 +28,7 @@ class Manager:
         return True
     
     def get_apartment(self, apartment_key: str) -> Apartment | None:
-        for apartment in self.apartments.values():
-            if apartment.key == apartment_key:
-                return apartment
-        return None
+        return self.apartments.get(apartment_key)
 
     def get_apartment_costs(self, apartment_key: str, year: int = None, month: int = None) -> float | None:
         if month is not None and (month < 1 or month > 12):
@@ -115,3 +115,29 @@ class Manager:
         if apartment_key not in self.apartments:
             raise ValueError("Apartment key does not exist")
         return any([bill for bill in self.bills if bill.apartment == apartment_key and bill.settlement_year == year and bill.settlement_month == month])
+
+
+    def set_transfer_limits(self, min_amount: float, max_amount: float) -> None:
+            if min_amount > max_amount:
+                raise ValueError("min_amount cannot be greater than max_amount")
+            self.min_transfer_amount = min_amount
+            self.max_transfer_amount = max_amount
+
+    def validate_transfer_extremes(self) -> List[dict]:
+            errors = []
+            for index, transfer in enumerate(self.transfers):
+                if transfer.amount_pln < self.min_transfer_amount:
+                    errors.append({
+                        "index": index,
+                        "transfer": transfer,
+                        "reason": "below_min",
+                        "message": f"Transfer amount {transfer.amount_pln} is below minimum {self.min_transfer_amount}"
+                    })
+                elif transfer.amount_pln > self.max_transfer_amount:
+                    errors.append({
+                        "index": index,
+                        "transfer": transfer,
+                        "reason": "above_max",
+                        "message": f"Transfer amount {transfer.amount_pln} exceeds maximum {self.max_transfer_amount}"
+                    })
+            return errors

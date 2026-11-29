@@ -1,5 +1,6 @@
 from src.models import Bill, Parameters, TenantSettlement, ApartmentSettlement, Transfer
 from src.manager import Manager
+import pytest
 
 
 def test_settlement_due_between_tanants_and_apartment():
@@ -85,3 +86,50 @@ def test_apartment_has_any_bills():
 
     has_bills = manager.has_any_bills('apart-polanka', 2025, 3)
     assert has_bills == False
+
+def test_functional_tenants_settlement_matches_apartment_costs():
+    manager = Manager(Parameters())
+
+    apartment_costs = manager.get_apartment_costs('apart-polanka', 2025, 1)
+    settlement: ApartmentSettlement = manager.get_settlement('apart-polanka', 2025, 1)
+    tenants_settlements: list[TenantSettlement] = manager.create_tenants_settlements(settlement)
+
+    assert apartment_costs is not None
+    assert settlement is not None
+    assert len(tenants_settlements) == 3
+
+    total_tenants_due = sum(ts.total_due_pln for ts in tenants_settlements)
+    assert total_tenants_due == pytest.approx(apartment_costs)
+    assert total_tenants_due == pytest.approx(settlement.total_due_pln)
+
+def test_functional_all_deposits_match_declared():
+    manager = Manager(Parameters())
+
+    manager.transfers.extend([
+        Transfer(
+            tenant='tenant-1',
+            date='2025-01-01',
+            settlement_year=None,
+            settlement_month=None,
+            amount_pln=3000.0,
+            type='deposit'
+        ),
+        Transfer(
+            tenant='tenant-2',
+            date='2025-01-01',
+            settlement_year=None,
+            settlement_month=None,
+            amount_pln=2900.0,
+            type='deposit'
+        ),
+        Transfer(
+            tenant='tenant-3',
+            date='2025-01-01',
+            settlement_year=None,
+            settlement_month=None,
+            amount_pln=2800.0,
+            type='deposit'
+        ),
+    ])
+
+    assert manager.check_deposits() == 0.0
