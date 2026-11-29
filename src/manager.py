@@ -1,4 +1,4 @@
-from src.models import Apartment, Bill, Parameters, Tenant, TenantSettlement, Transfer, ApartmentSettlement
+from src.models import Apartment, Bill, BlacklistEntry, Parameters, Tenant, TenantSettlement, Transfer, ApartmentSettlement
 from typing import List, Tuple
 
 class Manager:
@@ -9,6 +9,7 @@ class Manager:
         self.tenants = {}
         self.transfers = []
         self.bills = []
+        self.blacklist = []
 
         self.min_transfer_amount: float = 1.0
         self.max_transfer_amount: float = 50000.0
@@ -20,6 +21,7 @@ class Manager:
         self.tenants = Tenant.from_json_file(self.parameters.tenants_json_path)
         self.transfers = Transfer.from_json_file(self.parameters.transfers_json_path)
         self.bills = Bill.from_json_file(self.parameters.bills_json_path)
+        self.blacklist = BlacklistEntry.from_json_file(self.parameters.blacklist_json_path)
 
     def check_tenants_apartment_keys(self) -> bool:
         for tenant in self.tenants.values():
@@ -141,3 +143,7 @@ class Manager:
                         "message": f"Transfer amount {transfer.amount_pln} exceeds maximum {self.max_transfer_amount}"
                     })
             return errors
+
+    def is_tenant_blacklisted(self, tenant_name: str) -> bool:
+        """Return True if a tenant with the given name is on the blacklist."""
+        return any(entry.name == tenant_name for entry in self.blacklist)
