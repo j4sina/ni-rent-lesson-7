@@ -1,5 +1,6 @@
+from datetime import date
 from src.models import Apartment, Bill, BlacklistEntry, Parameters, Tenant, TenantSettlement, Transfer, ApartmentSettlement
-from typing import List
+from typing import List, Tuple
 
 
 class Manager:
@@ -148,3 +149,52 @@ class Manager:
     def is_tenant_blacklisted(self, tenant_name: str) -> bool:
         normalized_name = tenant_name.strip().lower()
         return any(entry.name.strip().lower() == normalized_name for entry in self.blacklist)
+
+    def validate_transfer(self, transfer: Transfer) -> List[str]:
+        """Validate a single transfer against existing tenants and agreement dates."""
+        errors: List[str] = []
+
+        if transfer.amount_pln <= 0:
+            errors.append(f"Transfer amount must be positive, got {transfer.amount_pln}")
+
+        if transfer.settlement_month is not None and (transfer.settlement_month < 1 or transfer.settlement_month > 12):
+            errors.append(f"Invalid settlement month: {transfer.settlement_month}")
+
+        tenant = self.tenants.get(transfer.tenant)
+        if tenant is None:
+            errors.append(f"Tenant '{transfer.tenant}' does not exist")
+            return errors
+
+        if transfer.settlement_year is not None:
+            agreement_from = date.fromisoformat(tenant.date_agreement_from)
+            agreement_to = date.fromisoformat(tenant.date_agreement_to)
+
+            if transfer.settlement_year < agreement_from.year or transfer.settlement_year > agreement_to.year:
+                errors.append(
+                    f"Settlement year {transfer.settlement_year} is outside tenant's agreement "
+                    f"({tenant.date_agreement_from} to {tenant.date_agreement_to})"
+                )
+            elif transfer.settlement_month is not None and 1 <= transfer.settlement_month <= 12:
+                settlement_ym = (transfer.settlement_year, transfer.settlement_month)
+                from_ym = (agreement_from.year, agreement_from.month)
+                to_ym = (agreement_to.year, agreement_to.month)
+                if settlement_ym < from_ym or settlement_ym > to_ym:
+                    errors.append(
+                        f"Settlement period {transfer.settlement_year}-{transfer.settlement_month:02d} "
+                        f"is outside tenant's agreement ({tenant.date_agreement_from} to {tenant.date_agreement_to})"
+                    )
+
+        return errors
+
+    def check_transfers(self) -> List[Tuple[Transfer, List[str]]]:
+        """Return a list of (transfer, errors) for all transfers that contain validation errors."""
+        invalid_transfers: List[Tuple[Transfer, List[str]]] = []
+        for transfer in self.transfers:
+            errors = self.validate_transfer(transfer)
+            if errors:
+                invalid_transfers.append((transfer, errors))
+        return invalid_transfers
+
+    def has_valid_transfers(self) -> bool:
+        """Return True if all transfers pass validation, False otherwise."""
+        return len(self.check_transfers()) == 0
